@@ -92,6 +92,9 @@ def load_session(folder):
         "snapshots": read_jsonl(folder, "snapshots"),
         "marks": read_csv(folder, "marks"),
         "frametimes": read_jsonl(folder, "frametimes"),
+        "render": read_csv(folder, "render"),
+        "render_detail": read_csv(folder, "render_detail"),
+        "render_census": read_jsonl(folder, "render_census"),
     }
 
 
@@ -518,11 +521,88 @@ def report(data, say):
             say(f"  - {entry['class']} ({entry['origin']}): {entry['count']} ({entry['ticking']} ticking)")
         say("")
 
+    render_section(data, say)
+
     if marks:
         say("## Marks")
         for row in marks:
             say(f"- {row.get('time_utc', '?')[:19]}Z [{row.get('source')}] {row.get('text')}")
         say("")
+
+
+RENDER_METRICS = [
+    ("buildables_spawned", "buildings spawned"),
+    ("buildables_destroyed", "buildings destroyed"),
+    ("lw_adds", "lightweight instances added"),
+    ("lw_removes", "lightweight instances removed"),
+    ("lw_proxies", "lightweight proxies built"),
+    ("lw_proxy_instances", "instances in lightweight proxies built"),
+    ("lw_proxy_ms", "game-thread ms building lightweight proxies"),
+    ("frozen_proxies", "frozen-item proxies built"),
+    ("frozen_proxy_instances", "instances in frozen-item proxies built"),
+    ("item_bucket_proxies", "item-bucket proxies built"),
+    ("item_instances_uploaded", "conveyor items uploaded"),
+    ("item_upload_ms", "ms uploading conveyor items"),
+    ("other_proxies", "other instanced proxies built"),
+]
+
+
+def render_section(data, say):
+    """Render-side load from buildings (TPRenderDiag): which counters move with the render thread's time."""
+    render, frames = data.get("render") or [], data.get("frames") or []
+    if not render or not has_render_times(frames):
+        return
+    by_second = {second_key(r.get("time_utc")): r for r in frames}
+    pairs = [(num(by_second[second_key(r.get("time_utc"))], "rt_avg_ms"), r) for r in render if second_key(r.get("time_utc")) in by_second]
+    if len(pairs) < 20:
+        return
+    say("## Render-side load from buildings")
+    pairs.sort(key=lambda p: p[0])
+    worst = pairs[-max(1, len(pairs) // 10):]
+    middle = pairs[len(pairs) // 4: len(pairs) * 3 // 4]
+    say(f"- {len(pairs)} seconds. Render thread: median {pairs[len(pairs) // 2][0]:.1f} ms per frame, slowest 10% of seconds from {worst[0][0]:.1f} ms.")
+    say("")
+    say("| per second | middle half of seconds | slowest 10% | correlation with render-thread ms |")
+    say("|---|---:|---:|---:|")
+    rt = [p[0] for p in pairs]
+    for key, label in RENDER_METRICS:
+        values = [num(p[1], key) for p in pairs]
+        mid = statistics.mean(num(p[1], key) for p in middle) if middle else 0.0
+        bad = statistics.mean(num(p[1], key) for p in worst)
+        try:
+            corr = statistics.correlation(rt, values) if len(set(values)) > 1 else 0.0
+        except statistics.StatisticsError:
+            corr = 0.0
+        say(f"| {label} | {mid:,.1f} | {bad:,.1f} | {corr:+.2f} |")
+    say("")
+    say("A proxy is rebuilt whole, with every instance its component holds, whenever the component changes (the lightweight "
+        "manager rebuilds after every removal). A counter that is far higher in the slowest seconds, with a clear positive "
+        "correlation, is the likely render-thread load; correlation is not proof, so check it against a manual A/B test (Marks).")
+    census = data.get("render_census") or []
+    if census:
+        last = census[-1]
+        say("")
+        say(f"- Last census ({last.get('time_utc', '?')[:19]}Z): {last.get('conveyors')} conveyors, {last.get('conveyors_significant')} drawing items, "
+            f"{last.get('conveyors_with_frozen_items')} holding frozen items.")
+        for name, cat in (last.get("categories") or {}).items():
+            top = ", ".join(f"{t['mesh']} {t['instances']:,} in {t['components']}" for t in cat.get("top", [])[:4])
+            say(f"  - {name}: {cat.get('components', 0):,} components, {cat.get('instances', 0):,} instances, up to {cat.get('max_per_component', 0):,} in one. {top}")
+        say(f"  - console variables: {', '.join(f'{k} {v}' for k, v in (last.get('cvars') or {}).items())}")
+    detail = data.get("render_detail") or []
+    if detail:
+        totals = defaultdict(lambda: [0.0, 0.0, 0.0, 0.0])
+        for row in detail:
+            if row.get("kind", "").startswith("proxy_"):
+                t = totals[(row["kind"][6:], row["name"])]
+                window = num(row, "window_s", 10.0)
+                t[0] += num(row, "instances_per_s") * window
+                t[1] += num(row, "count_per_s") * window
+                t[2] += num(row, "adds_per_s") * window
+                t[3] += num(row, "removes_per_s") * window
+        say("- Meshes with the most instances rebuilt over the session (lower bounds: top rows per window only):")
+        for (cat, mesh), (inst, proxies, adds, removes) in sorted(totals.items(), key=lambda kv: -kv[1][0])[:10]:
+            say(f"  - {cat} {mesh}: {inst:,.0f} instances in {proxies:,.0f} proxy builds; {adds:,.0f} added, {removes:,.0f} removed")
+    say("")
 
 
 def second_key(time_utc):

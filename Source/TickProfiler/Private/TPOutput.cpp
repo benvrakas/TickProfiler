@@ -47,6 +47,9 @@ namespace TickProfiler
 			case EFile::Snapshots: return {TEXT("snapshots"), TEXT("jsonl")};
 			case EFile::Marks: return {TEXT("marks"), TEXT("csv")};
 			case EFile::Frametimes: return {TEXT("frametimes"), TEXT("jsonl")};
+			case EFile::Render: return {TEXT("render"), TEXT("csv")};
+			case EFile::RenderDetail: return {TEXT("render_detail"), TEXT("csv")};
+			case EFile::RenderCensus: return {TEXT("render_census"), TEXT("jsonl")};
 			default: return {TEXT("other"), TEXT("txt")};
 			}
 		}

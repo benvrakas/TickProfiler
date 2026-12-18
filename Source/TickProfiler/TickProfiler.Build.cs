@@ -43,6 +43,7 @@ public class TickProfiler : ModuleRules
 		PrivateDependencyModuleNames.AddRange(new string[] {
 			"Projects", // IPluginManager, for the mod's own version
 			"RHI", // the GPU frame time and adapter name (TPClient.cpp); DXGI is loaded at run time, not linked
+			"AbstractInstance", // lightweight instance hooks (TPRenderDiag.cpp)
 		});
 
 		// Development aids: busy/stall test commands and the test stage driver. false for every public release.

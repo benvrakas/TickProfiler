@@ -12,6 +12,7 @@
 #include "Engine/World.h"
 #include "FGBuildableSubsystem.h"
 #include "FGSaveSession.h"
+#include "TPRenderDiag.h"
 #include "GameFramework/Actor.h"
 #include "Misc/CommandLine.h"
 #include "Misc/Parse.h"
@@ -411,6 +412,9 @@ void FTickProfilerHooks::InstallClientHooks()
 		});
 		FCollector::Get().NoteHook(TEXT("RenderFlush"), true, TEXT("engine delegates"));
 	}
+	// Render-side load from buildings: lightweight instance changes, instanced-mesh proxy rebuilds, conveyor items.
+	TickProfiler::RenderDiag::InstallHooks([](const TCHAR* Name) { return ShouldInstall(Name); },
+		[](const TCHAR* Name) { FCollector::Get().NoteHook(Name, true); });
 }
 
 void FTickProfilerHooks::InstallNetHooks(UWorld* World, ELevelTick, float)

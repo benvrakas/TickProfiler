@@ -25,6 +25,12 @@ namespace TickProfiler
 		Marks,
 		/** Frame-time histograms, one line per minute (for percentile "lows" over any span). */
 		Frametimes,
+		/** Rendering game, level 2: render-side load from buildings, one line per second (TPRenderDiag). */
+		Render,
+		/** Rendering game, level 2: per-mesh and per-class rows behind Render, per class window. */
+		RenderDetail,
+		/** Rendering game, level 2: what the instanced mesh components hold, per class window. */
+		RenderCensus,
 		Count
 	};
 

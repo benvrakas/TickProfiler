@@ -24,6 +24,7 @@
 #include "TPClient.h"
 #include "TPHost.h"
 #include "TPOutput.h"
+#include "TPRenderDiag.h"
 #include "UObject/Package.h"
 #include "UObject/UObjectGlobals.h"
 
@@ -189,6 +190,7 @@ namespace TickProfiler
 		SetFileHeader(EFile::Objects, TEXT("time_utc,uptime_s,window_s,kind,object,class,total_ms_per_s,calls_per_s,avg_us,max_call_ms,kbits_per_s,new_actors_per_s"));
 		SetFileHeader(EFile::Net, TEXT("time_utc,uptime_s,connection,player,ping_ms,in_kbytes_s,out_kbytes_s,in_packets_s,out_packets_s,in_lost,out_lost,queued_kbytes,net_speed_kbytes_s,saturated"));
 		SetFileHeader(EFile::Marks, TEXT("time_utc,uptime_s,source,text"));
+		RenderDiag::SetHeaders();
 
 		BeginFrameHandle = FCoreDelegates::OnBeginFrame.AddRaw(this, &FCollector::OnBeginFrame);
 		EndFrameHandle = FCoreDelegates::OnEndFrame.AddRaw(this, &FCollector::OnEndFrame);
@@ -1041,6 +1043,7 @@ namespace TickProfiler
 				UpdateTarget();
 				Mark(FString::Printf(TEXT("render settings: %s"), *Changes), TEXT("TickProfiler"));
 			}
+			RenderDiag::EmitSecond(TrackedWorld.Get(), Frames);
 		}
 	}
 
@@ -1123,6 +1126,10 @@ namespace TickProfiler
 		}
 		WindowClasses.Reset();
 		WindowObjects.Reset();
+		if (Client::IsActive())
+		{
+			RenderDiag::EmitWindow(TrackedWorld.Get(), Window);
+		}
 	}
 
 	void FCollector::EmitSummary()

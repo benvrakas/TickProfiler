@@ -1,8 +1,8 @@
 {
 	"FileVersion": 3,
 	"Version": 0,
-	"VersionName": "0.2.0",
-	"SemVersion": "0.2.0",
+	"VersionName": "0.2.1-renderdiag.1",
+	"SemVersion": "0.2.1-renderdiag.1",
 	"GameVersion": ">=520140",
 	"FriendlyName": "Tick Profiler",
 	"Description": "Diagnostic logging for low server tick rates and low game FPS: times every stage of the frame, which kinds of objects use the time, hitches and their causes, network load and host CPU starvation, and in a game the render thread, GPU and shader hitches. Writes it to data files and the game log. Measures only; it changes nothing in the game. Works on dedicated servers (Windows and Linux), in single player and on clients; players do not need it for a server to use it.",
